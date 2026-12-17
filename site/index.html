@@ -7,7 +7,7 @@
   <meta name="description" content="把日文錯題變成下次答對的線索。文法解析、選項比較與自編練習。">
   <title>錯題研究室｜日文學習筆記</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳至主要內容</a>
@@ -16,6 +16,9 @@
     <div class="side-label">我的學習書架</div>
     <nav aria-label="主要導覽">
       <a href="#notes" data-route="notes"><span aria-hidden="true">▤</span> 錯題筆記 <span class="nav-count" id="total-count">—</span></a>
+      <a href="#paper" data-route="paper"><span aria-hidden="true">▥</span> 自動找錯題</a>
+      <a href="#add" data-route="add"><span aria-hidden="true">＋</span> 手動新增單題</a>
+      <a href="#library" data-route="library"><span aria-hidden="true">▣</span> 個人題庫與備份</a>
       <a href="#review" data-route="review"><span aria-hidden="true">↻</span> 小小複習</a>
       <a href="#rules" data-route="rules"><span aria-hidden="true">◇</span> 專案與協作規則</a>
     </nav>
@@ -30,3 +33,4 @@
   <noscript>此網站的搜尋與筆記瀏覽需要 JavaScript。你也可以到 GitHub 閱讀 content/notes.json。</noscript>
 </body>
 </html>
+

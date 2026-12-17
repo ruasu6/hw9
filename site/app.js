@@ -1,5 +1,9 @@
+import {createAgentUI, loadPersonal} from './agent-ui.mjs';
 const app = document.querySelector('#app');
 let notes = [];
+let publicNotes = [];
+let personalNotes = [];
+let agentUI;
 let remembered = [];
 let storageOK = true;
 const storageKey = 'mistake-lab:understood:v1';
@@ -46,6 +50,9 @@ function card(note) {
 }
 function renderNotes() {
   app.replaceChildren(hero('MY JAPANESE LEARNING JOURNAL', '把錯題，變成下一次的線索。', '記下當時的困惑，拆開每一個選項，再用自己的節奏重新理解。', '復習'));
+  const resume=agentUI.resumeInfo();
+  if(resume)app.append(notice(`已保留上次進度：${resume.label}`),el('a',{href:resume.route,className:'button secondary'},'繼續上次整理'));
+  app.append(el('div', {className:'action-row'},el('a',{href:'#paper',className:'button'},'上傳已作答試卷，自動找錯題'),el('a',{href:'#add',className:'button'},'手動新增單題'),el('a',{href:'#library',className:'button secondary'},'個人題庫與備份')));
   app.append(el('div', {className: 'stats'}, ...[[notes.length, '已收錄題號'], [ready().length, '完整解說'], [completed(), '已標記理解']].map(([n, label]) => el('div', {className: 'stat'}, el('strong', {}, n), el('span', {}, label)))));
   const resultCount = el('small', {'aria-live': 'polite'});
   const heading = el('div', {className: 'section-header'}, el('h2', {}, '我的錯題筆記'), resultCount);
@@ -75,7 +82,7 @@ function renderNote(id) {
   const questionPanel = panel('01', '回到原題', p(note.question, 'question'), el('div', {className: 'question-options'}, note.options.map((option, i) => el('div', {className: `question-option${i + 1 === note.correctAnswer ? ' correct' : i + 1 === note.userAnswer ? ' selected' : ''}`, lang: 'ja'}, `${i + 1}. ${option}${i + 1 === note.correctAnswer ? ' ✓ 正解' : i + 1 === note.userAnswer ? ' · 我選的' : ''}`))), p(note.translation, 'translation'));
   questionPanel.querySelector('.question').setAttribute('lang', 'ja');
   const main = el('div', {}, questionPanel,
-    panel('02', `為什麼我選的 ${note.userAnswer} 不適合？`, p(note.whyWrong, 'explanation')),
+    panel('02', note.userReason ? '針對我當時的想法' : '選項分析與可能混淆的地方', ...(note.userReason ? [p(`我當時的想法：${note.userReason}`)] : []), p(note.whyWrong, 'explanation')),
     panel('03', `正解 ${note.correctAnswer} 的思考線索`, p(note.explanation, 'explanation')),
     panel('04', '把四個選項放在一起看', ...note.options.map((option, i) => el('div', {className: 'option-row'}, el('span', {className: 'option-index'}, i + 1), el('div', {}, el('strong', {lang: 'ja'}, option), p(note.optionNotes[i]))))),
     panel('05', '換個句子，再理解一次', p('以下為自編例句。', 'metadata'), ...note.examples.map(example => el('div', {className: 'example'}, el('p', {lang: 'ja'}, example.ja), el('small', {}, example.zh)))),
@@ -121,17 +128,21 @@ function renderRules() {
   ].map(([step, title, description]) => el('div', {className: 'panel'}, el('span', {className: 'eyebrow'}, step), el('h2', {}, title), p(description)))));
   app.append(panel('↗', '給 AI 的協作入口', p('根目錄的 AGENTS.md 定義內容格式、檔案位置、視覺風格、驗證與發布方式。新增題目時，先讓 AI 讀這份規則。', 'rules-text'), el('div', {className: 'action-row'}, el('a', {href: 'AGENTS.md', className: 'button'}, '閱讀 AGENTS.md ↗'), el('a', {href: 'NOTE_TEMPLATE.json', className: 'button secondary', download: ''}, '下載錯題格式'), el('a', {href: 'https://github.com/ruasu6/hw9', className: 'button secondary', target: '_blank', rel: 'noopener'}, 'GitHub 原始碼 ↗'))));
   app.append(panel('＋', '下次可以這樣請 AI 幫忙', el('pre', {className: 'code'}, '請先讀取 AGENTS.md，依照 docs/NOTE_TEMPLATE.json，\n將以下日文錯題新增至 content/notes.json。\n\n來源與回次：……\n完整題目與選項：……\n我的答案：……\n正確答案與依據：……\n我的疑問：……\n\n不要改動既有題目。資訊不齊時標為 pending。\n完成後執行 npm run check 與 npm run build。')));
-  app.append(panel('✓', '這份專案對應的作業內容', el('ol', {className: 'rules-text'}, ...['小專案：用自己的日文錯題建立學習筆記庫。', 'AI 規則：AGENTS.md 清楚定義結構、格式、風格與工作流程。', '網頁成果：可搜尋的索引、錯題解說與自編練習。', '版本與發布：完整程式碼放在 GitHub，網站由 Sites 發布；另提供 GitHub Pages 備用流程。'].map(text => el('li', {}, text)))));
+  app.append(panel('✓', '這份專案對應的作業內容', el('ol', {className: 'rules-text'}, ...['小專案：用自己的日文錯題建立學習筆記庫。', 'AI 規則：AGENTS.md 清楚定義結構、格式、風格與工作流程。', '網頁成果：可搜尋的索引、錯題解說與自編練習。', '版本與發布：程式碼保存在 GitHub；靜態閱讀站使用 GitHub Pages，Agent 版需部署 Node.js 服務。'].map(text => el('li', {}, text)))));
   app.append(notice(`目前收錄 ${notes.length} 筆筆記，其中 ${ready().length} 題可閱讀完整解析與自編練習；新增資料須核實來源與答案。`));
 }
 function route() {
   const [page = 'notes', id] = location.hash.slice(1).split('/');
+  if(page==='add' && agentUI.needsPaperAnalysis()){location.hash='#paper';return;}
   const active = page === 'note' ? 'notes' : page;
   document.querySelectorAll('[data-route]').forEach(link => { const selected = link.dataset.route === active; link.classList.toggle('active', selected); if (selected) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
-  document.querySelector('#breadcrumb').textContent = {notes: '錯題筆記', review: '小小複習', rules: '專案與協作規則'}[active] || '錯題筆記';
-  document.title = `${page === 'note' ? notes.find(n => n.id === id)?.title || '錯題筆記' : {notes: '錯題筆記', review: '小小複習', rules: '專案與協作規則'}[page] || '錯題筆記'}｜錯題研究室`;
+  document.querySelector('#breadcrumb').textContent = {notes: '錯題筆記', review: '小小複習', paper: '整份試卷', add: '新增錯題', library: '個人題庫與備份', rules: '專案與協作規則'}[active] || '錯題筆記';
+  document.title = `${page === 'note' ? notes.find(n => n.id === id)?.title || '錯題筆記' : {notes: '錯題筆記', review: '小小複習', paper: '整份試卷', add: '新增錯題', library: '個人題庫與備份', rules: '專案與協作規則'}[page] || '錯題筆記'}｜錯題研究室`;
   if (page === 'note') renderNote(id);
   else if (page === 'review') renderReview(id);
+  else if (page === 'paper') agentUI.renderPaper();
+  else if (page === 'add') agentUI.renderAdd();
+  else if (page === 'library') agentUI.renderLibrary();
   else if (page === 'rules') renderRules();
   else renderNotes();
   window.scrollTo(0, 0);
@@ -140,7 +151,16 @@ async function start() {
   try {
     const response = await fetch('notes.json');
     if (!response.ok) throw new Error('資料載入失敗');
-    notes = await response.json();
+    publicNotes = await response.json();
+    const personal = loadPersonal(publicNotes);
+    personalNotes = personal.notes;
+    notes = [...publicNotes,...personalNotes];
+    agentUI = createAgentUI({app,el,p,panel,notice,hero,
+      getNotes:()=>notes, getPersonal:()=>personalNotes,
+      storageWarning:personal.warning,
+      onPersonal:value=>{personalNotes=value;notes=[...publicNotes,...personalNotes];document.querySelector('#total-count').textContent=notes.length;}
+    });
+    await agentUI.ready;
     document.querySelector('#total-count').textContent = notes.length;
     route();
     window.addEventListener('hashchange', () => { route(); document.querySelector('#main').focus({preventScroll: true}); });
@@ -149,3 +169,4 @@ async function start() {
   }
 }
 start();
+
