@@ -154,11 +154,11 @@ async function start() {
     publicNotes = await response.json();
     const personal = loadPersonal(publicNotes);
     personalNotes = personal.notes;
-    notes = [...publicNotes,...personalNotes];
+    notes = [...personalNotes].reverse().concat(publicNotes);
     agentUI = createAgentUI({app,el,p,panel,notice,hero,
       getNotes:()=>notes, getPersonal:()=>personalNotes,
       storageWarning:personal.warning,
-      onPersonal:value=>{personalNotes=value;notes=[...publicNotes,...personalNotes];document.querySelector('#total-count').textContent=notes.length;}
+      onPersonal:value=>{personalNotes=value;notes=[...personalNotes].reverse().concat(publicNotes);document.querySelector('#total-count').textContent=notes.length;}
     });
     await agentUI.ready;
     document.querySelector('#total-count').textContent = notes.length;
