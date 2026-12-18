@@ -286,7 +286,8 @@ export function createPaperUI({app,el,p,panel,hero,notice,getPaper,setPaper,save
       app.append(panel('V6','改用原生 PDF 批次辨識',p('使用已暫存的PDF，不需重新上傳。先保留舊辨識與草稿備份；正式筆記保留。按下後會產生新的API用量，刷新本身不會重跑。'),migrate));
     }
     const scanned=paper.pages.filter(v=>v.done).length;
-    const summary=paperGrades(paper),finished=complete(paper);
+    const allGrades=paperGrades(paper),summary=Object.fromEntries(Object.entries(allGrades).map(([key,grades])=>[key,grades.filter(g=>!g.question.savedNoteId)])),finished=complete(paper);
+    const reviewedCount=paper.questions.filter(q=>q.savedNoteId).length;
     const progress=panel('01',paper.source,p(`已分析所選 ${scanned}／${paper.pages.length} 頁 · 已讀到 ${paper.questions.length} 題${annotations?'':`、${(paper.answerKeys || []).length} 格答案表`}。`));
     if(!finished) {
       const next=button('繼續分析並找錯題',()=>analyze(paper.pages.length));next.disabled=working();
@@ -326,7 +327,7 @@ export function createPaperUI({app,el,p,panel,hero,notice,getPaper,setPaper,save
     if(annotations && summary.unmarked.length)app.append(notice(`有 ${summary.unmarked.length} 題缺少可用的劃線檢查資料，尚未判定；這不表示原卷沒有訂正。`));
     const markingPanel=annotations?null:markingRulePanel(paper);if(markingPanel)app.append(markingPanel);
     if(finished) {
-      app.append(el('div',{className:'stats'},...[[summary.wrong.length,'錯題'],[summary.pending.length,'待確認'],[summary.correct.length,'答對（已隱藏）'],...(annotations?[[summary.unmarked.length,'缺少劃線辨識資料（未判定）']]:[])].map(([n,label])=>el('div',{className:'stat'},el('strong',{},n),el('span',{},label)))));
+      app.append(el('div',{className:'stats'},...[[summary.wrong.length,'待整理錯題'],[summary.pending.length,'待確認'],[summary.correct.length,'答對（已隱藏）'],...(reviewedCount?[[reviewedCount,'已審核存入筆記']]:[]),...(annotations?[[summary.unmarked.length,'缺少劃線辨識資料（未判定）']]:[])].map(([n,label])=>el('div',{className:'stat'},el('strong',{},n),el('span',{},label)))));
       if(!annotations && !(paper.answerKeys || []).length)app.append(notice('未讀到清楚的答案表。請先展開原頁核對，或在待確認卡片修正答案；系統沒有自行推算正解。'));
       const groups=annotations?[]:sectionMismatchGroups(paper,summary);
       if(groups.length)app.append(panel('?', '科目對應待確認',p('已讀到答案表，但以下題目的科目名稱尚未配對。核對後一次套用整組，不需要重新辨識。'),...groups.map(group=>mappingCard(paper,group))));

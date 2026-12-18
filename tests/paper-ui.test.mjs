@@ -415,3 +415,31 @@ test('DOM：指定頁重查須點擊才呼叫一次，能把隱藏的答對題�
  assert.equal(calls,1);assert.deepEqual([...document.querySelectorAll('.answer-pair select')].map(n=>n.value),['3','1']);
  assert.equal((await ctx.store.get('session')).paper.recognitionReviews.length,1);
 }));
+
+test('DOM：審核存檔後從清單移除，恢復不再出現；最後一題存檔自動回筆記頁',async()=>setup(async ctx=>{
+ const saved=await ctx.store.get('session');
+ const first=question('review-first',1,3),second=question('review-second',4,3);
+ first.candidate={...template,id:'review-note-1',number:1,userAnswer:3,correctAnswer:2};second.candidate={...template,id:'review-note-2',number:4,userAnswer:3,correctAnswer:2};
+ saved.paper.questions=[first,second];saved.paper.answerKeys=[1,4].map(number=>({section:'文法',number,answer:2,status:'clear',evidence:'答案表印刷為2',page:1}));
+ await ctx.store.put('session',saved);let ui=ctx.make();await ui.ready;ui.renderPaper();
+ const reviewAndSave=async()=>{
+  [...document.querySelectorAll('.mistake-card button')].find(b=>b.textContent==='審核解說草稿').click();await until(()=>location.hash==='#add');ui.renderAdd();
+  const review=document.querySelector('#confirm-explanation');review.checked=true;review.dispatchEvent(new ctx.dom.window.Event('change'));
+  [...document.querySelectorAll('button')].find(b=>b.textContent==='確認內容，存入個人題庫').click();
+ };
+ await reviewAndSave();await until(()=>location.hash==='#paper');ui.renderPaper();
+ assert.equal(document.querySelectorAll('.mistake-card').length,1);assert.match(document.querySelector('.mistake-card h3').textContent,/第4題/);
+ assert.equal((await ctx.store.get('session')).paper.questions[0].savedNoteId,'review-note-1');
+ ui=ctx.make();await ui.ready;ui.renderPaper();assert.equal(document.querySelectorAll('.mistake-card').length,1);
+ await reviewAndSave();await until(()=>location.hash==='#notes');
+ const state=await ctx.store.get('session');assert(state.paper.questions.every(q=>q.savedNoteId));assert.equal(JSON.parse(localStorage.getItem('mistake-lab:personal:v1')).length,2);
+ ui.renderPaper();assert.equal(document.querySelectorAll('.mistake-card').length,0);assert.equal(ctx.requests,0);
+}));
+test('DOM：錯題草稿審核完成但還有疑點時仍回整理頁，已存題目不重複顯示',async()=>setup(async ctx=>{
+ const saved=await ctx.store.get('session');saved.paper.questions[0].candidate={...template,id:'review-with-pending',number:1,userAnswer:3,correctAnswer:2};
+ await ctx.store.put('session',saved);const ui=ctx.make();await ui.ready;ui.renderPaper();
+ [...document.querySelectorAll('.mistake-card button')].find(b=>b.textContent==='審核解說草稿').click();await until(()=>location.hash==='#add');ui.renderAdd();
+ const review=document.querySelector('#confirm-explanation');review.checked=true;review.dispatchEvent(new ctx.dom.window.Event('change'));
+ [...document.querySelectorAll('button')].find(b=>b.textContent==='確認內容，存入個人題庫').click();await until(()=>location.hash==='#paper');ui.renderPaper();
+ assert.equal(document.querySelectorAll('.mistake-card').length,1);assert.match(document.querySelector('.mistake-card h3').textContent,/第3題/);assert.equal(ctx.requests,0);
+}));

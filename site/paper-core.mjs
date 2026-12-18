@@ -1,9 +1,16 @@
 import {mergeAnswerRecognition} from './original-answer.mjs';
 import {parsePageSelection,originalPageNumber,hasPreviousPage} from './page-selection.mjs';
-import {gradeQuestion} from './grading.mjs';
+import {gradeQuestion,paperGrades} from './grading.mjs';
 export const MAX_PAGES=80;
 export const MAX_FILE_BYTES=25*1024*1024;
 export const MAX_PAGE_CHARS=5700000;
+
+export function paperReviewComplete(paper) {
+  if(!paper?.pages.length || paper.pages.some(page=>!page.done))return false;
+  if(paper.recognitionVersion===6 && (!paper.stageAComplete || paper.detectionResult?.skipped_pages?.length || paper.fallbackDeferredPages?.length))return false;
+  const grades=paperGrades(paper);
+  return ![...grades.wrong,...grades.pending,...grades.unmarked].some(g=>!g.question.savedNoteId) && !paper.questions.some(q=>q.candidate && !q.savedNoteId);
+}
 
 export function pendingPage(paper) {
   const key=paper.answerSourceMode==='annotations'?-1:paper.pages.findIndex(page=>page.isAnswerKeyPage && !page.done);

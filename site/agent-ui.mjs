@@ -7,7 +7,7 @@ import {gradeQuestion,paperGrades,applySectionMapping,setAnswerSourceMode} from 
 import {createSourcePreview} from './source-preview.mjs';
 import {createSessionStore,createSessionWriter} from './session-store.mjs';
 import {createPaperUI} from './paper-ui.mjs';
-import {paperQuestionInput} from './paper-core.mjs';
+import {paperQuestionInput,paperReviewComplete} from './paper-core.mjs';
 import {validateInput, validateNote} from './validation.mjs';
 import {reviewSavedDetection} from './detection-review.mjs';
 
@@ -290,7 +290,7 @@ export function createAgentUI({app,el,p,panel,notice,hero,getNotes,getPersonal,o
         const q=activeQuestion();if(q){q.savedNoteId=n.id;q.candidate=null;q.selected=false;}
         activeQuestionId=null;candidate=null;trace=[];editorText='';inputState={};imageData='';imageName='';
         await save().catch(()=>{});await store.delete('single-image').catch(()=>{});
-        location.hash=q?'#paper':`#note/${n.id}`;
+        location.hash=q?(paperReviewComplete(paper)?'#notes':'#paper'):`#note/${n.id}`;
       } catch(error) {status.textContent=error.message;}
     });
     saveButton.disabled=true;

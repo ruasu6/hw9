@@ -113,3 +113,12 @@ test('使用者指定頁重查能找回先前答對或漏掉的題目，不傳�
  assert.equal(paper.questions.find(q=>q.number===31).detection.original_answer,3);
  await assert.rejects(()=>recheckPaperPages({...options,pageNumbers:[10]}));assert.equal(calls,1);
 });
+
+test('原生試卷審核完成須已分析全部頁面，未讀頁或未處理範圍不得導回筆記',async()=>{
+ const {paperReviewComplete}=await import('../site/paper-core.mjs');
+ const paper=state();paper.stageAComplete=true;applyDetection(paper,response());
+ assert.equal(paperReviewComplete(paper),false);paper.questions[0].savedNoteId='note';assert.equal(paperReviewComplete(paper),true);
+ paper.pages[1].done=false;assert.equal(paperReviewComplete(paper),false);paper.pages[1].done=true;
+ paper.detectionResult.skipped_pages=[9];assert.equal(paperReviewComplete(paper),false);paper.detectionResult.skipped_pages=[];
+ paper.fallbackDeferredPages=[9];assert.equal(paperReviewComplete(paper),false);
+});
