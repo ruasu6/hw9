@@ -29,6 +29,7 @@ summary { cursor: pointer; padding: .75rem 0; overflow-wrap: anywhere; }
 
 .answer-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
 .paper-source-frame { width:100%; height:520px; border:1px solid var(--line); border-radius:8px; background:white; }
+.paper-source-image { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; background:white; margin:1rem 0; }
 .mistake-card .question, .agent-form .question { white-space:pre-wrap; }
 .mistake-card { margin:1rem 0; }
 @media(max-width:400px){.answer-pair{gap:.5rem}.paper-source-frame{height:380px}}
